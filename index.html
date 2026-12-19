@@ -1,0 +1,661 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Theo's Ducks">
+<meta name="theme-color" content="#bfeaff">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<title>Theo's Duck Pond</title>
+<style>
+  /* One page, no network: device fonts, drawn ducks, sounds made in the browser, the iPad's own voice. */
+  :root{
+    --sky:#bfeaff; --ink:#23324a; --card:#fffdf5; --orange:#ff9f43;
+    --font:"Chalkboard SE","Comic Sans MS","Marker Felt",ui-rounded,system-ui,sans-serif;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+  html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;touch-action:manipulation}
+  body{position:fixed;inset:0;font-family:var(--font);color:var(--ink);background:var(--sky)}
+  button{font:inherit;color:inherit;border:0;background:none;padding:0;margin:0;cursor:pointer;touch-action:manipulation}
+  .screen{position:absolute;inset:0;display:flex;flex-direction:column;
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+  .screen[hidden]{display:none}
+  .sky{background:linear-gradient(#a9e2ff,#e4f7ff 70%)}
+
+  /* ducks */
+  .duck{position:absolute;width:var(--w,15vmin);transform:translate(-50%,-50%);z-index:2;
+    transition:left 1s ease-in-out,top 1s ease-in-out,opacity .5s}
+  .duck svg{display:block;width:100%;overflow:visible}
+  .duck text,.art text{font-family:var(--font);font-weight:700;font-size:32px;fill:var(--ink)}
+  .duck::after{content:"";position:absolute;left:4%;right:4%;bottom:-8%;height:22%;border-radius:50%;z-index:-1;
+    background:radial-gradient(closest-side,rgba(255,255,255,.6),rgba(255,255,255,0))}
+  .bob{animation:bob 2.6s ease-in-out infinite}
+  @keyframes bob{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-5%) rotate(3deg)}}
+  .jump .bob{animation:jump .7s ease}
+  @keyframes jump{0%{transform:none}40%{transform:translateY(-40%) scale(1.15) rotate(-10deg)}100%{transform:none}}
+  .wiggle .bob{animation:wiggle .5s ease}
+  @keyframes wiggle{0%,100%{transform:none}25%{transform:rotate(-12deg)}75%{transform:rotate(12deg)}}
+  .hint .bob{animation:hint 1s ease-in-out infinite}
+  .hint{filter:drop-shadow(0 0 1.6vmin #fff) drop-shadow(0 0 1.6vmin #fff)}
+  @keyframes hint{0%,100%{transform:scale(1)}50%{transform:scale(1.14) translateY(-6%)}}
+  .gone{opacity:0;pointer-events:none}
+
+  /* start */
+  #start{align-items:center;justify-content:center;gap:3vmin;text-align:center}
+  #start h1{margin:0;font-size:min(11vmin,90px);text-shadow:0 4px 0 #fff}
+  #start .go{width:min(55vmin,420px);position:relative}
+  #start .go svg{width:100%;animation:bob 2.6s ease-in-out infinite}
+  #start p{margin:0;font-size:min(6vmin,44px);background:var(--card);padding:1.5vmin 5vmin;border-radius:10vmin;
+    box-shadow:0 1vmin 0 rgba(35,50,74,.2);animation:pulse 1.4s ease-in-out infinite}
+  @keyframes pulse{50%{transform:scale(1.06)}}
+
+  /* home */
+  .hdr{position:relative;display:flex;align-items:center;justify-content:center;gap:2vmin;padding:2vmin 8vmin 0}
+  .hdr svg{width:min(13vmin,100px)}
+  .title{font-size:min(8vmin,64px);font-weight:700;text-shadow:0 3px 0 #fff;white-space:nowrap}
+  .gear{position:absolute;right:2vmin;top:1.5vmin;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font-size:26px;opacity:.45}
+  .gear i{position:absolute;inset:0;border-radius:50%;
+    background:conic-gradient(var(--ink) calc(var(--p,0) * 1%),transparent 0);
+    -webkit-mask:radial-gradient(circle,transparent 58%,#000 60%);mask:radial-gradient(circle,transparent 58%,#000 60%)}
+  .tiles{flex:1;display:flex;flex-wrap:wrap;justify-content:center;align-content:center;gap:2.5vmin;padding:2vmin;
+    margin:0 auto;max-width:calc(3 * min(28vmin,240px) + 9vmin)}
+  .tile{width:min(28vmin,240px);background:var(--card);border-radius:4vmin;padding:2vmin 1.5vmin 1.5vmin;
+    box-shadow:0 1.2vmin 0 rgba(35,50,74,.22);display:flex;flex-direction:column;align-items:center;gap:.6vmin;
+    font-size:min(4.6vmin,34px);font-weight:700;transition:transform .1s,box-shadow .1s}
+  .tile:active{transform:translateY(.8vmin) scale(.97);box-shadow:0 .4vmin 0 rgba(35,50,74,.22)}
+  .tile .art{height:min(16vmin,130px);width:100%;display:flex;align-items:center;justify-content:center;gap:.5vmin}
+  .tile .art svg{height:100%;width:auto;overflow:visible}
+  .tile .word{font-size:min(9vmin,70px);letter-spacing:.04em;line-height:1}
+  .tile .word b:nth-child(1){color:#ff9f43}.tile .word b:nth-child(2){color:#ff7eb6}
+  .tile .word b:nth-child(3){color:#5ec8ff}.tile .word b:nth-child(4){color:#6fdc8c}
+  .tile .word b{-webkit-text-stroke:2px var(--ink)}
+  .mypond{position:relative;flex:none;height:min(22vh,190px);margin:0 2vmin 2vmin;border-radius:4vmin;overflow:hidden;
+    background:linear-gradient(#86d6f7,#3aa6dc);display:flex;flex-wrap:wrap;align-content:center;justify-content:center;
+    gap:.5vmin 1.5vmin;padding:4vmin 3vmin 1vmin}
+  .mypond .chip{position:absolute;left:2vmin;top:1.5vmin;background:var(--card);border-radius:5vmin;padding:.4vmin 2.4vmin;
+    font-size:min(3.6vmin,26px);font-weight:700}
+  .mypond .baby{width:min(10vmin,80px)}
+  .mypond .baby svg{width:100%;display:block}
+  .mypond .empty{color:#fff;font-size:min(4vmin,30px);opacity:.9}
+
+  /* play */
+  #play{background:var(--sky)}
+  .bar{flex:none;display:flex;align-items:center;gap:2vmin;padding:1.5vmin 2vmin;height:min(14vmin,104px)}
+  .roundbtn{flex:none;width:min(11vmin,84px);height:min(11vmin,84px);border-radius:50%;background:var(--card);
+    box-shadow:0 .8vmin 0 rgba(35,50,74,.22);font-size:min(6vmin,46px);display:grid;place-items:center}
+  .roundbtn:active{transform:translateY(.5vmin);box-shadow:0 .3vmin 0 rgba(35,50,74,.22)}
+  .prog{flex:1;display:flex;justify-content:center;gap:1.5vmin;padding-right:min(11vmin,84px)}
+  .prog svg{width:min(8vmin,62px);color:#d9e2ea}
+  .prog svg.done{color:#ffd23f;animation:pop .5s ease}
+  @keyframes pop{50%{transform:scale(1.4)}}
+  .stage{flex:1;position:relative;overflow:hidden;margin:0 2vmin 2vmin;border-radius:4vmin;
+    background:
+      radial-gradient(ellipse 9% 1.2% at 22% 30%,rgba(255,255,255,.45),transparent),
+      radial-gradient(ellipse 11% 1.2% at 74% 22%,rgba(255,255,255,.4),transparent),
+      radial-gradient(ellipse 8% 1.1% at 60% 48%,rgba(255,255,255,.35),transparent),
+      radial-gradient(ellipse 10% 1.2% at 35% 66%,rgba(255,255,255,.35),transparent),
+      radial-gradient(ellipse 9% 1.2% at 86% 72%,rgba(255,255,255,.35),transparent),
+      linear-gradient(#8adaf9,#38a3da)}
+  .bank{position:absolute;left:-6%;right:-6%;bottom:0;height:var(--bank,28%);z-index:1;
+    background:linear-gradient(#93e27f,#5bb84a);border-radius:50% 50% 0 0/6vmin 6vmin 0 0}
+  .flower{position:absolute;font-size:min(5vmin,40px);z-index:1}
+  .pad{position:absolute;width:12vmin;height:6vmin;border-radius:50%;background:#62c26a;z-index:0;
+    box-shadow:inset 0 -.6vmin 0 rgba(0,0,0,.12)}
+  .pad::after{content:"";position:absolute;right:18%;top:0;width:28%;height:52%;background:#5bb1de;clip-path:polygon(0 0,100% 0,0 100%)}
+  .dad{z-index:3}
+  .tag{position:absolute;left:50%;bottom:-2.5vmin;transform:translateX(-50%);background:var(--card);border-radius:3vmin;
+    padding:0 1.6vmin;font-size:min(3vmin,22px);font-weight:700;white-space:nowrap}
+  .card{position:absolute;top:2.5%;left:50%;transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:2.5vmin;
+    background:var(--card);border-radius:3.5vmin;padding:.6vmin 3.5vmin;box-shadow:0 1vmin 0 rgba(35,50,74,.2);white-space:nowrap}
+  .card:active{transform:translateX(-50%) scale(.97)}
+  .card .big{font-size:min(15vmin,120px);line-height:1.1;font-weight:700}
+  .card .pic{font-size:min(11vmin,88px);line-height:1}
+  .card .ear{font-size:min(4.5vmin,34px);opacity:.45}
+  .dots{display:grid;grid-template-columns:repeat(5,auto);gap:1vmin}
+  .dots i{width:min(4.2vmin,32px);height:min(4.2vmin,32px);border-radius:50%;background:#ffd23f;border:3px solid var(--ink)}
+  .slot{font-size:min(14vmin,110px);font-weight:700;line-height:1.1;color:rgba(35,50,74,.16);padding:0 .8vmin;
+    border-bottom:.9vmin solid transparent;transition:color .3s}
+  .slot.now{color:rgba(35,50,74,.4);border-color:var(--orange);animation:pulse 1.1s ease-in-out infinite}
+  .slot.got{color:var(--c);-webkit-text-stroke:3px var(--ink);animation:pop .5s ease}
+  .bubble{position:absolute;border-radius:50%;border:3px solid rgba(255,255,255,.9);background:rgba(255,255,255,.25);
+    z-index:4;pointer-events:none;animation:rise 1.4s ease-out forwards}
+  @keyframes rise{from{transform:translate(-50%,-50%) scale(.3);opacity:1}to{transform:translate(-50%,-260%) scale(1);opacity:0}}
+  .ring{position:absolute;border-radius:50%;border:4px solid rgba(255,255,255,.85);z-index:1;pointer-events:none;
+    width:4vmin;height:2vmin;transform:translate(-50%,-50%);animation:ring 1s ease-out forwards}
+  @keyframes ring{to{width:30vmin;height:12vmin;opacity:0}}
+
+  /* well done */
+  .win{position:absolute;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3vmin;
+    background:rgba(191,234,255,.9);text-align:center}
+  .win[hidden]{display:none}
+  .win h2{margin:0;font-size:min(11vmin,86px);text-shadow:0 4px 0 #fff}
+  .win .new{width:min(38vmin,300px)}
+  .win .new svg{width:100%;animation:hop .9s ease-in-out infinite}
+  @keyframes hop{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-14%) rotate(4deg)}}
+  .win .btns{display:flex;gap:6vmin;margin-top:2vmin}
+  .win .roundbtn{width:min(22vmin,170px);height:min(22vmin,170px);font-size:min(11vmin,84px)}
+
+  /* grown-ups */
+  #settings{background:#eef6fb;overflow:auto;-webkit-user-select:text;user-select:text}
+  .panel{width:min(94vw,640px);margin:4vmin auto;background:#fff;border-radius:24px;padding:24px 28px;font-family:-apple-system,system-ui,sans-serif;
+    box-shadow:0 6px 24px rgba(35,50,74,.12)}
+  .panel h2{margin:0 0 4px;font-size:26px}
+  .panel .note{margin:0 0 16px;color:#5b6b82;font-size:15px}
+  .row{padding:14px 0;border-top:1px solid #e3eaf1;display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+  .row>label,.row>span{flex:1 1 200px;font-weight:600;font-size:17px}
+  .seg{display:inline-flex;border-radius:12px;background:#e3eaf1;padding:3px}
+  .seg button{padding:9px 18px;border-radius:10px;font:600 17px -apple-system,system-ui,sans-serif}
+  .seg button.on{background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+  .panel input,.panel select{font:17px -apple-system,system-ui,sans-serif;padding:9px 12px;border:1px solid #c6d2de;border-radius:10px;
+    -webkit-user-select:text;user-select:text;max-width:100%}
+  .panel input{width:150px}
+  .pbtn{font:600 17px -apple-system,system-ui,sans-serif;padding:10px 18px;border-radius:12px;background:#e3eaf1}
+  .pbtn.main{background:#2f7de1;color:#fff}
+  .pbtn.warn{background:#fde4e4;color:#b42318}
+  .panel .tip{font-size:15px;color:#5b6b82;line-height:1.45}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="duck" viewBox="0 0 124 100" overflow="visible">
+      <path d="M22 62 Q4 46 9 29 Q24 46 40 52 Z" fill="currentColor" stroke="#23324a" stroke-width="3" stroke-linejoin="round"/>
+      <ellipse cx="60" cy="68" rx="48" ry="26" fill="currentColor" stroke="#23324a" stroke-width="3"/>
+      <ellipse cx="46" cy="55" rx="22" ry="6" fill="#fff" opacity=".3"/>
+      <path d="M28 66 Q50 52 74 64 Q62 84 34 76 Z" fill="#000" opacity=".12"/>
+      <circle cx="86" cy="34" r="22" fill="currentColor" stroke="#23324a" stroke-width="3"/>
+      <path d="M104 32 Q120 29 121 37 Q117 45 103 43 Z" fill="#ff8a1e" stroke="#23324a" stroke-width="3" stroke-linejoin="round"/>
+      <circle cx="92" cy="28" r="4.4" fill="#23324a"/><circle cx="93.6" cy="26.4" r="1.5" fill="#fff"/>
+      <circle cx="95" cy="41" r="4" fill="#ff5c8a" opacity=".45"/>
+    </symbol>
+  </defs>
+</svg>
+
+<section class="screen sky" id="start">
+  <h1>Theo's Duck Pond</h1>
+  <button class="go" id="goBtn" aria-label="Start"></button>
+  <p>Tap the duck!</p>
+</section>
+
+<section class="screen sky" id="home" hidden>
+  <div class="hdr">
+    <span id="hdrDadA"></span><div class="title">Theo's Duck Pond</div><span id="hdrDadB"></span>
+    <button class="gear" id="gear" aria-label="Grown-ups: hold for settings">⚙️<i></i></button>
+  </div>
+  <div class="tiles" id="tiles"></div>
+  <div class="mypond" id="mypond"></div>
+</section>
+
+<section class="screen" id="play" hidden>
+  <div class="bar">
+    <button class="roundbtn" id="homeBtn" aria-label="Home">🏠</button>
+    <div class="prog" id="prog"></div>
+  </div>
+  <div class="stage" id="stage"></div>
+  <div class="win" id="win" hidden>
+    <h2>Well done, Theo!</h2>
+    <div class="new" id="winDuck"></div>
+    <div class="btns">
+      <button class="roundbtn" id="againBtn" aria-label="Play again">🔁</button>
+      <button class="roundbtn" id="winHome" aria-label="Home">🏠</button>
+    </div>
+  </div>
+</section>
+
+<section class="screen" id="settings" hidden>
+  <div class="panel">
+    <h2>Grown-ups</h2>
+    <p class="note">Settings are saved on this iPad.</p>
+    <div class="row"><span>Numbers up to</span><div class="seg" data-key="max"><button data-v="5">5</button><button data-v="10">10</button></div></div>
+    <div class="row"><span>Letters</span><div class="seg" data-key="caps"><button data-v="1">ABC</button><button data-v="0">abc</button></div></div>
+    <div class="row"><span>Ducks to choose from</span><div class="seg" data-key="choices"><button data-v="3">3</button><button data-v="4">4</button></div></div>
+    <div class="row"><label for="dad1">Theo calls his dads</label>
+      <div><input id="dad1" placeholder="Daddy" autocomplete="off"> &amp; <input id="dad2" placeholder="Papa" autocomplete="off"></div>
+      <div class="tip" style="flex-basis:100%">Leave blank and the game says “the Daddy Ducks”.</div></div>
+    <div class="row"><label for="voice">Voice</label>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><select id="voice"></select><button class="pbtn" id="testVoice">Test</button></div>
+      <div class="tip" style="flex-basis:100%">Better voices: iPad Settings › Accessibility › Spoken Content › Voices › English (UK), download an “Enhanced” one.</div></div>
+    <div class="row"><span id="pondCount">Ducklings won</span><button class="pbtn warn" id="emptyPond">Empty the pond</button></div>
+    <div class="row"><div class="tip">To keep Theo in the game, turn on Guided Access (Settings › Accessibility › Guided Access), then triple-click the top button while the game is open.</div></div>
+    <div class="row" style="justify-content:flex-end"><button class="pbtn main" id="doneSettings">Done</button></div>
+  </div>
+</section>
+
+<script>
+'use strict';
+/* ---------- saved settings ---------- */
+const KEY = 'theoDucks';
+const S = Object.assign({max:5, caps:1, choices:3, dad1:'', dad2:'', voice:'', pond:[]},
+  (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })());
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+
+/* ---------- helpers ---------- */
+const $ = s => document.querySelector(s);
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const rnd = n => Math.floor(Math.random() * n);
+const pick = a => a[rnd(a.length)];
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const range = (a, b) => Array.from({length: b - a + 1}, (_, i) => a + i);
+const COLOURS = ['#ffd23f', '#ff9f43', '#ff7eb6', '#5ec8ff', '#6fdc8c', '#b78cff', '#ff6b6b'];
+const PRAISE = ['Yes!', 'Well done!', 'Brilliant!', 'Hooray!', 'Clever boy!', 'Quack quack, yes!'];
+
+/* five targets, never the same twice in a row */
+function targets(pool, n = 5) {
+  const out = [];
+  while (out.length < n) for (const x of shuffle(pool)) { if (out.length < n && x !== out[out.length - 1]) out.push(x); }
+  return out;
+}
+
+/* ---------- sound (made here, no files) ---------- */
+let ac = null, noise = null;
+function audio() {
+  if (!ac) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) ac = new AC(); }
+  if (ac && ac.state !== 'running') ac.resume();
+  return ac;
+}
+function quack(p = 1, when = 0) {
+  const c = audio(); if (!c) return;
+  const t = c.currentTime + when, f = c.createBiquadFilter(), g = c.createGain();
+  f.type = 'bandpass'; f.Q.value = 2.5;
+  f.frequency.setValueAtTime(1500 * p, t); f.frequency.exponentialRampToValueAtTime(900 * p, t + .22);
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.55, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + .26);
+  for (const [type, d] of [['sawtooth', 0], ['square', 4]]) {
+    const o = c.createOscillator(); o.type = type;
+    o.frequency.setValueAtTime(560 * p + d, t); o.frequency.exponentialRampToValueAtTime(330 * p + d, t + .22);
+    o.connect(f); o.start(t); o.stop(t + .3);
+  }
+  f.connect(g); g.connect(c.destination);
+}
+function splash(v = .3) {
+  const c = audio(); if (!c) return;
+  if (!noise) { noise = c.createBuffer(1, c.sampleRate * .5, c.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  const t = c.currentTime, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+  s.buffer = noise; f.type = 'lowpass';
+  f.frequency.setValueAtTime(4000, t); f.frequency.exponentialRampToValueAtTime(300, t + .4);
+  g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + .45);
+  s.connect(f); f.connect(g); g.connect(c.destination); s.start(t); s.stop(t + .5);
+}
+function tone(freq, when = 0, dur = .18, type = 'triangle', vol = .22, to = 0) {
+  const c = audio(); if (!c) return;
+  const t = c.currentTime + when, o = c.createOscillator(), g = c.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .015); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + dur + .05);
+}
+const blip = () => tone(500, 0, .16, 'sine', .25, 1000);
+const boop = () => tone(300, 0, .2, 'sine', .15, 220);
+const fanfare = () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * .13, i === 3 ? .5 : .2));
+document.addEventListener('touchend', () => { if (ac && ac.state !== 'running') ac.resume(); }, {passive: true});
+
+/* ---------- voice (iPad speech) ---------- */
+const synth = window.speechSynthesis;
+let voice = null;
+function voices() { return synth ? synth.getVoices().filter(v => /^en[-_]/i.test(v.lang)) : []; }
+function pickVoice() {
+  const vs = voices();
+  voice = (S.voice && vs.find(v => v.voiceURI === S.voice)) || null;
+  if (voice) return;
+  const gb = vs.filter(v => /^en[-_]GB/i.test(v.lang));
+  voice = ['Serena', 'Kate', 'Martha', 'Stephanie', 'Daniel', 'Arthur'].map(n => gb.find(v => v.name.includes(n))).find(Boolean)
+    || gb.find(v => /enhanced|premium/i.test(v.name)) || gb[0] || vs[0] || null;
+}
+if (synth) { pickVoice(); if (synth.addEventListener) synth.addEventListener('voiceschanged', pickVoice); }
+function say(text) {
+  return new Promise(done => {
+    if (!synth) { setTimeout(done, 400 + text.length * 50); return; }
+    synth.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-GB';
+    u.rate = .88; u.pitch = 1.15;
+    let fin = false; const end = () => { if (!fin) { fin = true; done(); } };
+    u.onend = end; u.onerror = end; setTimeout(end, 1800 + text.length * 95);
+    synth.speak(u);
+  });
+}
+const hush = () => { if (synth) synth.cancel(); };
+
+/* ---------- words ---------- */
+const LETTER_NAME = {A:'ay',B:'bee',C:'see',D:'dee',E:'ee',F:'eff',G:'gee',H:'aitch',I:'eye',J:'jay',K:'kay',L:'ell',M:'em',
+  N:'en',O:'oh',P:'pee',Q:'queue',R:'ar',S:'ess',T:'tee',U:'you',V:'vee',W:'double you',X:'ex',Y:'why',Z:'zed'};
+const LETTER_WORD = {A:['apple','🍎'],B:['ball','⚽'],C:['cat','🐱'],D:['duck','🦆'],E:['egg','🥚'],F:['fish','🐟'],G:['goat','🐐'],
+  H:['hat','🎩'],I:['ice cream','🍦'],J:['juice','🧃'],K:['kite','🪁'],L:['lion','🦁'],M:['moon','🌙'],N:['nose','👃'],O:['octopus','🐙'],
+  P:['pig','🐷'],Q:['queen','👸'],R:['rainbow','🌈'],S:['sun','☀️'],T:['Theo','🌟'],U:['umbrella','☂️'],V:['van','🚐'],W:['whale','🐳'],
+  X:['box','📦'],Y:['yo-yo','🪀'],Z:['zebra','🦓']};
+const ABC = Object.keys(LETTER_NAME);
+const show = L => S.caps ? L : L.toLowerCase();
+const ln = L => LETTER_NAME[L];
+const isFor = L => L === 'X' ? `You can hear ${ln(L)} at the end of box.` : `${ln(L)} is for ${LETTER_WORD[L][0]}.`;
+const dads = () => { const a = S.dad1.trim(), b = S.dad2.trim(); return a && b ? `${a} and ${b}` : 'the Daddy Ducks'; };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ---------- drawing ducks ---------- */
+const CAP = '<path d="M66 24 Q66 6 86 6 Q104 6 106 22 Z" fill="#3b6fe0" stroke="#23324a" stroke-width="3" stroke-linejoin="round"/><path d="M100 20 Q114 17 118 23 Q110 27 100 25 Z" fill="#3b6fe0" stroke="#23324a" stroke-width="3" stroke-linejoin="round"/>';
+const BOW = '<path d="M67 50 L78 56 L67 62 Z M89 50 L78 56 L89 62 Z" fill="#e8344e" stroke="#23324a" stroke-width="2.5" stroke-linejoin="round"/><circle cx="78" cy="56" r="3.5" fill="#e8344e" stroke="#23324a" stroke-width="2.5"/>';
+function duckSVG({colour = '#ffd23f', label = '', extra = '', flip = false} = {}) {
+  const body = `<use href="#duck"/>${extra}`;
+  const cx = flip ? 70 : 54;
+  return `<svg viewBox="0 0 124 100"${colour ? ` style="color:${colour}"` : ''}>` +
+    (flip ? `<g transform="matrix(-1 0 0 1 124 0)">${body}</g>` : body) +
+    (label !== '' ? `<circle cx="${cx}" cy="70" r="22" fill="#fff" stroke="#23324a" stroke-width="3"/><text x="${cx}" y="71" text-anchor="middle" dominant-baseline="central">${esc(label)}</text>` : '') +
+    `</svg>`;
+}
+function makeDuck(o) {
+  const el = document.createElement('button');
+  el.className = 'duck ' + (o.cls || '');
+  el.innerHTML = `<div class="bob" style="animation-delay:${(-Math.random() * 2.6).toFixed(2)}s">${duckSVG(o)}</div>`;
+  if (o.w) el.style.setProperty('--w', o.w);
+  if (o.x != null) place(el, o.x, o.y);
+  return el;
+}
+const place = (el, x, y) => { el.style.left = x + '%'; el.style.top = y + '%'; };
+function anim(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); setTimeout(() => el.classList.remove(cls), 800); }
+function tap(el, fn) { el.addEventListener('pointerdown', e => { e.preventDefault(); fn(e); }); }
+
+/* ---------- screens ---------- */
+let run = 0, idleT = 0, current = null;
+function screen(id) { document.querySelectorAll('.screen').forEach(s => s.hidden = s.id !== id); }
+function stop() { run++; clearTimeout(idleT); hush(); }
+function idle(fn, ms = 12000) { clearTimeout(idleT); if (fn) idleT = setTimeout(fn, ms); }
+
+/* start */
+$('#goBtn').innerHTML = duckSVG({extra: ''});
+$('#goBtn').addEventListener('click', () => {
+  audio(); quack(); say('Hello Theo! Welcome to the duck pond!');
+  home(false);
+});
+
+/* home */
+const ACTS = [
+  {id: 'count', name: 'Counting', art: () => duckSVG({flip: true}) + `<b style="font-size:min(6vmin,46px)">123</b>`},
+  {id: 'numbers', name: 'Numbers', art: () => duckSVG({colour: '#5ec8ff', label: '4'})},
+  {id: 'letters', name: 'Letters', art: () => duckSVG({colour: '#ff7eb6', label: show('A')})},
+  {id: 'name', name: 'Theo', art: () => `<span class="word">${[...(S.caps ? 'THEO' : 'Theo')].map(c => `<b>${c}</b>`).join('')}</span>`},
+  {id: 'splash', name: 'Splash', art: () => duckSVG({colour: '#6fdc8c'}) + `<b style="font-size:min(6vmin,46px)">💦</b>`},
+];
+function home(greet = true) {
+  stop(); screen('home');
+  $('#hdrDadA').innerHTML = duckSVG({colour: '#ffd23f', extra: CAP});
+  $('#hdrDadB').innerHTML = duckSVG({colour: '#ffd23f', extra: BOW, flip: true});
+  $('#tiles').innerHTML = ACTS.map(a => `<button class="tile" data-id="${a.id}"><div class="art">${a.art()}</div>${a.name}</button>`).join('');
+  $('#tiles').querySelectorAll('.tile').forEach(t => t.addEventListener('click', () => start(t.dataset.id)));
+  drawPond(greet);
+}
+function drawPond(newest) {
+  const p = $('#mypond'), n = S.pond.length;
+  p.innerHTML = `<div class="chip">${n ? `🦆 ${n}` : '🦆'}</div>` + (n ? '' : '<div class="empty">Win ducklings for your pond!</div>');
+  S.pond.slice(-40).forEach((c, i, arr) => {
+    const b = document.createElement('button'); b.className = 'baby';
+    b.innerHTML = `<div class="bob" style="animation-delay:${(-Math.random() * 2.6).toFixed(2)}s">${duckSVG({colour: COLOURS[c % COLOURS.length], flip: i % 2 === 1})}</div>`;
+    tap(b, () => { anim(b, 'jump'); quack(1.3); });
+    p.append(b);
+    if (newest && i === arr.length - 1) setTimeout(() => { anim(b, 'jump'); quack(1.3); }, 500);
+  });
+  if (newest && n) setTimeout(() => say(`Theo has ${n} duckling${n > 1 ? 's' : ''}!`), 300);
+}
+
+/* grown-ups gate: hold the cog for two seconds */
+(() => {
+  const g = $('#gear'); let t0 = 0, raf = 0;
+  const reset = () => { cancelAnimationFrame(raf); t0 = 0; g.style.setProperty('--p', 0); };
+  const tick = () => {
+    const p = Math.min(100, (performance.now() - t0) / 20);
+    g.style.setProperty('--p', p);
+    if (p >= 100) { reset(); openSettings(); } else raf = requestAnimationFrame(tick);
+  };
+  g.addEventListener('pointerdown', e => { e.preventDefault(); t0 = performance.now(); raf = requestAnimationFrame(tick); });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => g.addEventListener(ev, reset));
+  g.addEventListener('contextmenu', e => e.preventDefault());
+})();
+
+/* play scaffolding */
+let stage, prog;
+function start(id) {
+  stop(); current = id; screen('play'); $('#win').hidden = true;
+  stage = $('#stage'); stage.innerHTML = ''; stage.onpointerdown = null;
+  prog = $('#prog'); prog.innerHTML = (id === 'name' || id === 'splash') ? '' : range(1, 5).map(() => duckSVG({colour: null})).join('');
+  const tok = run;
+  ({count: playCount, numbers: playNumbers, letters: playLetters, name: playName, splash: playSplash})[id](tok);
+}
+function setProg(n) { prog.querySelectorAll('svg').forEach((s, i) => s.classList.toggle('done', i < n)); }
+$('#homeBtn').addEventListener('click', () => home(false));
+$('#winHome').addEventListener('click', () => home(true));
+$('#againBtn').addEventListener('click', () => start(current));
+
+function scenery({bank = '28%', dadsAt = null, pads = true} = {}) {
+  stage.innerHTML = '';
+  if (pads) for (const [x, y] of [[8, 40], [90, 34], [70, 74]]) { const p = document.createElement('div'); p.className = 'pad'; p.style.left = x + '%'; p.style.top = y + '%'; stage.append(p); }
+  let dadEls = [];
+  if (bank) {
+    const b = document.createElement('div'); b.className = 'bank'; b.style.setProperty('--bank', bank); stage.append(b);
+    for (const [x, f] of [[3, '🌼'], [96, '🌷'], [93, '🌼']]) { const e = document.createElement('div'); e.className = 'flower'; e.textContent = f; e.style.left = x + '%'; e.style.bottom = '2%'; stage.append(e); }
+  }
+  if (dadsAt) {
+    const names = [S.dad1.trim(), S.dad2.trim()];
+    dadEls = [CAP, BOW].map((extra, i) => {
+      const d = makeDuck({extra, cls: 'dad', x: dadsAt[i][0], y: dadsAt[i][1], w: dadsAt[2]});
+      if (names[0] && names[1]) d.insertAdjacentHTML('beforeend', `<span class="tag">${esc(names[i])}</span>`);
+      tap(d, () => { anim(d, 'jump'); quack(.8); });
+      stage.append(d); return d;
+    });
+  }
+  return dadEls;
+}
+function card(html, again) {
+  const c = document.createElement('button'); c.className = 'card';
+  c.innerHTML = html + '<span class="ear">🔊</span>';
+  tap(c, again); stage.append(c); return c;
+}
+function cheer(dadEls) { dadEls.forEach((d, i) => setTimeout(() => { anim(d, 'jump'); quack(.8, 0); }, i * 220)); }
+function bubbles(x, y, n = 5) {
+  for (let i = 0; i < n; i++) {
+    const b = document.createElement('div'); b.className = 'bubble';
+    const s = 2 + Math.random() * 3; b.style.width = b.style.height = s + 'vmin';
+    b.style.left = `calc(${x}% + ${(Math.random() * 10 - 5).toFixed(1)}vmin)`; b.style.top = y + '%';
+    b.style.animationDelay = (i * .08) + 's';
+    stage.append(b); setTimeout(() => b.remove(), 1700);
+  }
+}
+function ripple(x, y) { const r = document.createElement('div'); r.className = 'ring'; r.style.left = x + '%'; r.style.top = y + '%'; stage.append(r); setTimeout(() => r.remove(), 1100); }
+
+/* ---------- 1. Counting: send ducklings to the dads ---------- */
+async function playCount(tok) {
+  const list = targets(range(1, S.max));
+  for (let q = 0; q < 5; q++) {
+    await countQ(tok, list[q]); if (tok !== run) return;
+    setProg(q + 1); await wait(300);
+  }
+  win(tok);
+}
+function countQ(tok, n) {
+  return new Promise(resolve => {
+    const dadEls = scenery({bank: '30%', dadsAt: [[9, 84], [25, 84], 'min(16vmin,130px)']});
+    const prompt = `Can you send ${n} duckling${n > 1 ? 's' : ''} to ${dads()}?`;
+    const dots = range(1, n).map(() => '<i></i>').join('');
+    card(`<span class="big">${n}</span><span class="dots">${dots}</span>`, () => say(prompt));
+    const total = Math.min(n + (n < 4 ? 3 : 2), 12);
+    const cells = shuffle(range(0, 11)).slice(0, total);
+    let sent = 0, done = false;
+    const slot = i => n <= 5 ? [40 + i * 12.5, 85] : [40 + (i % 5) * 12.5, i < 5 ? 79 : 92];
+    const nudge = () => idle(() => { say(prompt); const left = [...stage.querySelectorAll('.duck.baby:not(.home)')][0]; if (left) anim(left, 'jump'); nudge(); });
+    cells.forEach(c => {
+      const x = 14 + (c % 4) * 24 + (Math.random() * 8 - 4), y = 38 + Math.floor(c / 4) * 13 + (Math.random() * 4 - 2);
+      const d = makeDuck({cls: 'baby', flip: true, x, y, w: 'min(11vmin,90px)', colour: '#ffd23f'});
+      tap(d, async () => {
+        if (done || d.classList.contains('home') || tok !== run) return;
+        nudge();
+        d.classList.add('home'); const [sx, sy] = slot(sent); sent++;
+        place(d, sx, sy); d.style.zIndex = 4; blip(); ripple(x, y);
+        say(String(sent));
+        if (sent === n) {
+          done = true; idle();
+          await wait(1100); if (tok !== run) return;
+          cheer(dadEls); splash(.2);
+          await say(`${n}! ${pick(PRAISE)} Thank you Theo!`); if (tok !== run) return;
+          resolve();
+        }
+      });
+      stage.append(d);
+    });
+    say(prompt); nudge();
+  });
+}
+
+/* ---------- 2 & 3. Find the number / letter ---------- */
+function chooseQ(tok, {items, target, label, name, cardHTML, prompt, short, right}) {
+  return new Promise(resolve => {
+    const dadEls = scenery({bank: '16%', dadsAt: [[7, 91], [17, 91], 'min(12vmin,96px)'], pads: false});
+    card(cardHTML, () => say(prompt));
+    const pos = items.length === 3 ? [[22, 50], [50, 63], [78, 50]] : [[15, 48], [38, 63], [62, 48], [85, 63]];
+    const w = items.length === 3 ? 'min(25vmin,210px)' : 'min(21vmin,180px)';
+    const cols = shuffle(COLOURS);
+    let wrong = 0, busy = false, targetEl = null;
+    const hint = () => targetEl && targetEl.classList.add('hint');
+    items.forEach((it, i) => {
+      const d = makeDuck({colour: cols[i], label: label(it), x: pos[i][0], y: pos[i][1], w});
+      if (it === target) targetEl = d;
+      tap(d, async () => {
+        if (busy || tok !== run) return;
+        if (it === target) {
+          busy = true; idle(); d.classList.remove('hint'); anim(d, 'jump'); quack(); splash(.2); bubbles(pos[i][0], pos[i][1]);
+          cheer(dadEls);
+          await say(`${pick(PRAISE)} ${right}`); if (tok !== run) return;
+          await wait(250); resolve();
+        } else {
+          wrong++; anim(d, 'wiggle'); boop();
+          say(`That's ${name(it)}. ${short}`);
+          if (wrong >= 2) hint();
+          idle(() => { say(prompt); hint(); });
+        }
+      });
+      stage.append(d);
+    });
+    say(prompt); idle(() => { say(prompt); hint(); });
+  });
+}
+async function playNumbers(tok) {
+  const pool = range(1, S.max), list = targets(pool);
+  for (let q = 0; q < 5; q++) {
+    const t = list[q], items = shuffle([t, ...shuffle(pool.filter(x => x !== t)).slice(0, S.choices - 1)]);
+    await chooseQ(tok, {items, target: t, label: x => x, name: x => String(x),
+      cardHTML: `<span class="big">${t}</span>`, prompt: `Where's number ${t}?`, short: `Can you find ${t}?`, right: `That's ${t}!`});
+    if (tok !== run) return; setProg(q + 1);
+  }
+  win(tok);
+}
+async function playLetters(tok) {
+  const list = targets(ABC);
+  for (let q = 0; q < 5; q++) {
+    const t = list[q], items = shuffle([t, ...shuffle(ABC.filter(x => x !== t)).slice(0, S.choices - 1)]);
+    await chooseQ(tok, {items, target: t, label: show, name: ln,
+      cardHTML: `<span class="big">${show(t)}</span><span class="pic">${LETTER_WORD[t][1]}</span>`,
+      prompt: `Can you find ${ln(t)}? ${isFor(t)}`, short: `Can you find ${ln(t)}?`, right: `${isFor(t)}`});
+    if (tok !== run) return; setProg(q + 1);
+  }
+  win(tok);
+}
+
+/* ---------- 4. Theo's name ---------- */
+async function playName(tok) {
+  const word = S.caps ? ['T', 'H', 'E', 'O'] : ['T', 'h', 'e', 'o'];
+  const keys = ['T', 'H', 'E', 'O'];
+  scenery({bank: '', pads: true});
+  const c = card(word.map((ch, i) => `<span class="slot" data-i="${i}">${ch}</span>`).join(''), () => say(prompt()));
+  const slots = [...c.querySelectorAll('.slot')];
+  const decoys = shuffle(ABC.filter(x => !keys.includes(x))).slice(0, 2);
+  const items = shuffle([...keys.map((k, i) => ({k, show: word[i]})), ...decoys.map(k => ({k, show: show(k)}))]);
+  const pos = shuffle([[20, 48], [50, 48], [80, 48], [20, 76], [50, 76], [80, 76]]);
+  const cols = shuffle(COLOURS);
+  let at = 0, busy = false;
+  const prompt = () => at === 0 ? `Let's make Theo's name! Find ${ln('T')}.` : `Now find ${ln(keys[at])}.`;
+  const mark = () => slots.forEach((s, i) => s.classList.toggle('now', i === at));
+  const els = items.map((it, i) => {
+    const d = makeDuck({colour: cols[i], label: it.show, x: pos[i][0], y: pos[i][1], w: 'min(20vmin,170px)'});
+    tap(d, async () => {
+      if (busy || tok !== run) return;
+      if (it.k === keys[at]) {
+        busy = true; idle(); anim(d, 'jump'); quack(); bubbles(pos[i][0], pos[i][1]);
+        const s = slots[at]; s.classList.remove('now'); s.classList.add('got'); s.style.setProperty('--c', cols[i]);
+        await say(`${ln(it.k)}!`); if (tok !== run) return;
+        d.classList.add('gone'); at++;
+        if (at === 4) {
+          await wait(300); fanfare();
+          for (let k = 0; k < 4; k++) { anim(slots[k], 'got'); await say(ln(keys[k])); if (tok !== run) return; }
+          await say('Theo! That spells Theo!'); if (tok !== run) return;
+          win(tok);
+        } else { mark(); busy = false; say(prompt()); idle(nudge); }
+      } else { anim(d, 'wiggle'); boop(); say(`That's ${ln(it.k)}. ${prompt()}`); idle(nudge); }
+    });
+    stage.append(d); return {d, it};
+  });
+  const nudge = () => { say(prompt()); const t = els.find(e => e.it.k === keys[at]); if (t) anim(t.d, 'jump'); idle(nudge); };
+  mark(); say(prompt()); idle(nudge);
+}
+
+/* ---------- 5. Splash: free play ---------- */
+function playSplash(tok) {
+  scenery({bank: '', pads: true});
+  say('Splash time! Tap the water!');
+  const live = [];
+  let flipFlop = 0;
+  stage.onpointerdown = e => {
+    if (tok !== run || e.target.closest('.duck')) return;
+    e.preventDefault();
+    const r = stage.getBoundingClientRect();
+    const x = Math.max(8, Math.min(92, (e.clientX - r.left) / r.width * 100));
+    const y = Math.max(12, Math.min(88, (e.clientY - r.top) / r.height * 100));
+    const isNum = flipFlop++ % 2 === 0;
+    const v = isNum ? 1 + rnd(S.max) : pick(ABC);
+    const spoken = isNum ? String(v) : ln(v);
+    const d = makeDuck({colour: pick(COLOURS), label: isNum ? v : show(v), flip: Math.random() < .5, x, y, w: 'min(18vmin,150px)'});
+    d.style.transition = 'left 7s linear, top 7s linear, opacity .6s';
+    tap(d, () => { anim(d, 'jump'); quack(1.1); say(spoken); });
+    stage.append(d); live.push(d);
+    anim(d, 'jump'); splash(.25); quack(1 + Math.random() * .3); ripple(x, y); bubbles(x, y, 4);
+    setTimeout(() => say(spoken), 250);
+    requestAnimationFrame(() => requestAnimationFrame(() => place(d, Math.max(8, Math.min(92, x + (Math.random() * 30 - 15))), y)));
+    if (live.length > 7) { const old = live.shift(); old.classList.add('gone'); setTimeout(() => old.remove(), 700); }
+  };
+}
+
+/* ---------- well done ---------- */
+function win(tok) {
+  if (tok !== run) return;
+  const c = rnd(COLOURS.length);
+  S.pond.push(c); save();
+  $('#winDuck').innerHTML = duckSVG({colour: COLOURS[c]});
+  $('#win').hidden = false;
+  fanfare(); setTimeout(() => quack(1.3), 700);
+  say('Well done Theo! You won a new duckling for your pond!');
+}
+
+/* ---------- grown-ups ---------- */
+function openSettings() {
+  stop(); screen('settings');
+  document.querySelectorAll('.seg').forEach(seg => seg.querySelectorAll('button').forEach(b => b.classList.toggle('on', String(S[seg.dataset.key]) === b.dataset.v)));
+  $('#dad1').value = S.dad1; $('#dad2').value = S.dad2;
+  const vs = voices(), sel = $('#voice');
+  sel.innerHTML = `<option value="">Automatic (British)</option>` + vs.map(v => `<option value="${esc(v.voiceURI)}">${esc(v.name)} (${esc(v.lang)})</option>`).join('');
+  sel.value = S.voice && vs.some(v => v.voiceURI === S.voice) ? S.voice : '';
+  $('#pondCount').textContent = `Ducklings won: ${S.pond.length}`;
+}
+document.querySelectorAll('.seg').forEach(seg => seg.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  S[seg.dataset.key] = Number(b.dataset.v); save();
+  seg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+}));
+$('#dad1').addEventListener('input', e => { S.dad1 = e.target.value; save(); });
+$('#dad2').addEventListener('input', e => { S.dad2 = e.target.value; save(); });
+$('#voice').addEventListener('change', e => { S.voice = e.target.value; save(); pickVoice(); });
+$('#testVoice').addEventListener('click', () => { audio(); say(`Hello Theo! Let's find ${ln('T')}. ${isFor('T')} Can you send 3 ducklings to ${dads()}?`); });
+$('#emptyPond').addEventListener('click', () => {
+  if (confirm('Take all the ducklings out of Theo\'s pond?')) { S.pond = []; save(); $('#pondCount').textContent = 'Ducklings won: 0'; }
+});
+$('#doneSettings').addEventListener('click', () => home(false));
+</script>
+</body>
+</html>
